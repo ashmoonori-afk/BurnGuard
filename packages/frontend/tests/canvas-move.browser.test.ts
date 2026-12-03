@@ -151,23 +151,26 @@ test("Given a child of a scale(0.5) parent When centred Then its drawn centre is
 }, 30_000);
 
 for (const width of [1440, 390]) {
-  test(`Given text inside a line at ${width}px When it is selected, dragged and nudged Then nothing is saved, it stays in place, and the Move surface gives the panel's reason`, async () => {
+  test(`Given text inside a line at ${width}px When it is selected, nudged and dragged Then nothing is saved, it stays in place, and the Move surface gives the panel's reason`, async () => {
     if (!browser) throw new Error("canvas_move_browser_missing");
     await withCanvasMove(browser, { ...assets, document: "qa-transform.html", width }, async (page) => {
       const { rect: before, point } = await select(page, ".inl");
       const surface = page.locator("[data-canvas-move]");
+      await page.locator('[data-canvas-move][data-move-refusal="line"]:focus').waitFor();
       expect(await surface.getAttribute("data-move-refusal")).toBe("line");
       const panel = page.locator('[data-position-refusal="line"]');
       expect(await panel.locator("input").first().isDisabled()).toBe(true);
       const reason = await surface.getAttribute("title");
       expect(reason).toMatch(/\S/);
       expect(await panel.locator("p").textContent()).toBe(reason);
+      // A refused drag can select the node under its release point. Nudge the focused inline node first.
+      await page.keyboard.press("ArrowRight");
+      await surface.evaluate((element: HTMLElement) => element.blur());
+      expect(await page.evaluate(() => globalThis.canvasMoveTest.saves())).toBe(0);
       await page.mouse.move(point.x, point.y);
       await page.mouse.down();
       await page.mouse.move(point.x + 40, point.y);
       await page.mouse.up();
-      await page.keyboard.press("ArrowRight");
-      await surface.evaluate((element: HTMLElement) => element.blur());
       expect(await page.evaluate(() => globalThis.canvasMoveTest.saves())).toBe(0);
       expect(await rectOf(page, ".inl")).toEqual(before);
     });
