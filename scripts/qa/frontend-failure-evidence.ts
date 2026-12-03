@@ -140,7 +140,8 @@ if (import.meta.main) {
         const [stdout, stderr, exit] = await Promise.all([
           captureOutput(child.stdout, deadline.signal), captureOutput(child.stderr, deadline.signal), child.exited,
         ]);
-        results.push({ phase, command: invocation, exit, signal: child.signalCode, timed_out: deadline.signal.aborted, stdout, stderr });
+        const signal = child.signalCode;
+        results.push({ phase, command: invocation, exit, signal: typeof signal === "number" ? String(signal) : signal, timed_out: deadline.signal.aborted, stdout, stderr });
         console.log(`frontend evidence: ${phase} exit=${exit} timed_out=${deadline.signal.aborted}`);
         if (((phase === "install" || phase === "build") && exit !== 0) || deadline.signal.aborted) break;
       } finally {
