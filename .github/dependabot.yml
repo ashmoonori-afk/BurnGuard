@@ -18,6 +18,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Browser version changes must be reviewed with the CI runner contract.
+      - dependency-name: playwright-core
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
     groups:
       minor-and-patch:
         patterns: ["*"]
