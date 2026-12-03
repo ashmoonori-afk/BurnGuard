@@ -21,6 +21,9 @@ updates:
       # Browser version changes must be reviewed with the CI runner contract.
       - dependency-name: playwright-core
         update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      # Keep versions affected by GHSA-hq66-cqwq-w95j out of automatic bumps.
+      - dependency-name: pdfjs-dist
+        versions: [">=5.6.83, <6.2.108"]
     groups:
       minor-and-patch:
         patterns: ["*"]
