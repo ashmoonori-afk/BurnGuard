@@ -80,6 +80,17 @@ async function bounded<T>(promise: Promise<T>, milliseconds = 15_000): Promise<T
   } finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
+async function readProbeEvent(reader: ReadableStreamDefaultReader<Uint8Array>, expected: string): Promise<void> {
+  const decoder = new TextDecoder();
+  let event = "";
+  while (!event.includes("\n")) {
+    const chunk = await reader.read();
+    if (chunk.done) throw new Error(`Probe exited before ${expected}`);
+    event += decoder.decode(chunk.value, { stream: true });
+  }
+  expect(event.trim()).toBe(expected);
+}
+
 async function consumerFixture() {
   const result = await importDesignMd({ markdown: SAMPLE, name: `consumer-${crypto.randomUUID()}` }, new AbortController().signal);
   created.push(result.system.id);
@@ -147,27 +158,38 @@ describe("one-file design Markdown", () => {
       const creatorErrors = new Response(creator.stderr).text().then(text => { creatorStderrClosed = true; return text; });
       const reader = creator.stdout.getReader();
       const run = async (phase: string) => {
-        const child = Bun.spawn([process.execPath, probe, phase, boundary, output], { env, stdout: "ignore", stderr: "pipe" });
+        const recovering = phase === "recover";
+        const child = Bun.spawn([process.execPath, probe, phase, boundary, output], {
+          env, stdin: "pipe", stdout: "pipe", stderr: "pipe",
+        });
+        const events = child.stdout.getReader();
         let childExited = false, stderrClosed = false;
         const exited = child.exited.then(code => { childExited = true; return code; });
         const errors = new Response(child.stderr).text().then(text => { stderrClosed = true; return text; });
         try {
+          if (recovering) {
+            const recovered = bounded(readProbeEvent(events, "RECOVERY_READABLE"), 90_000);
+            child.stdin.write("recover\n");
+            child.stdin.end();
+            await recovered;
+          } else {
+            child.stdin.end();
+          }
           const [code, diagnostics] = await bounded(Promise.all([exited, errors]), 90_000);
           expect(code, diagnostics).toBe(0);
         } catch (error) {
           console.error("V1_CONSUMER_FAILURE", JSON.stringify({ boundary, phase, childExited, stderrClosed }));
           throw error;
-        } finally { child.kill(); await child.exited; }
+        } finally {
+          child.kill();
+          await child.exited;
+          await events.cancel();
+          events.releaseLock();
+        }
       };
       try {
         // Given: subscribe to the emitted durable-boundary event before issuing the competing edit.
-        let event = "";
-        while (!event.includes("\n")) {
-          const chunk = await bounded(reader.read());
-          if (chunk.done) throw new Error(`Creator ended before its boundary: ${await creatorErrors}`);
-          event += new TextDecoder().decode(chunk.value);
-        }
-        expect(event.trim()).toBe("CREATE_BOUNDARY");
+        await bounded(readProbeEvent(reader, "CREATE_BOUNDARY"), 45_000);
         const before: unknown = JSON.parse(await fsp.readFile(output, "utf8"));
         stage = "edit-before-exit";
         await run("edit");
@@ -205,7 +227,7 @@ describe("one-file design Markdown", () => {
         await creatorErrors;
         await fsp.rm(home, { recursive: true, force: true });
       }
-    }, 120_000,
+    }, 300_000,
   );
 
   test("Given an existing imported source When the same requested ID is imported Then only a suffixed v1 child is created", async () => {
