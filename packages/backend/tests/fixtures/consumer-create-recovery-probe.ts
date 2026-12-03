@@ -66,6 +66,7 @@ if (phase === "edit") {
   }
   closeSqlite();
 } else if (phase === "recover") {
+  if ((await new Response(Bun.stdin).text()).trim() !== "recover") throw new Error("Missing parent recovery command");
   // The first pass must preserve a nonterminal v1 owner's stale lock.
   const initialLocks = await reconcileSystemContentLocks(getSqlite(), systemsDir);
   const before: unknown = JSON.parse(await readFile(output, "utf8"));
@@ -74,6 +75,7 @@ if (phase === "edit") {
   await readDesignSystemTokens(id);
   const firstHead = getCurrentSystemContent(getSqlite(), id);
   const firstManifest = await inspectCanonicalTree(live);
+  process.stdout.write("RECOVERY_READABLE\n");
   await bootstrapLocalAppData();
   await writeFile(output, JSON.stringify({
     before, initialLocks, firstHead, firstManifest,
