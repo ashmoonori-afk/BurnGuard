@@ -115,10 +115,11 @@ async function assertCanvasPolicy(
         if (event.source !== document.querySelector("iframe")?.contentWindow) return;
         if (event.data?.event === "navigate") console.log(`NAVIGATE:${event.data.payload.href}`);
         if (event.data?.event === "input-probe") console.log("INPUT_PROBE:frame");
+        if (event.data?.event === "popup-policy-checked") console.log("POPUP_POLICY:checked");
       });
       window.addEventListener("pointermove", event => { if (event.isTrusted && event.target instanceof HTMLIFrameElement) console.log("INPUT_PROBE:parent"); });
     });
-    const html = buildSandboxedArtifactSrcDoc(`<html><head></head><body><button id="open" onclick="document.querySelector('output').textContent = window.open('${server.url.origin}/unexpected') === null ? 'blocked' : 'opened'">Open</button><output></output><a href="next.html">Normal link</a><a target="_blank" href="other.html">Blank link</a>${FRAME_INPUT_PROBE}</body></html>`, base);
+    const html = buildSandboxedArtifactSrcDoc(`<html><head></head><body><button id="open" onclick="document.querySelector('output').textContent = window.open('${server.url.origin}/unexpected') === null ? 'blocked' : 'opened'; parent.postMessage({event:'popup-policy-checked'},'*')">Open</button><output></output><a href="next.html">Normal link</a><a target="_blank" href="other.html">Blank link</a>${FRAME_INPUT_PROBE}</body></html>`, base);
     markPhase("iframe_creation");
     await page.evaluate(({ html, sandbox, traceBase }) => new Promise<void>((resolve, reject) => {
       void fetch(`${traceBase}/_bg-csp-phase/start`).catch(() => {});
@@ -142,7 +143,11 @@ async function assertCanvasPolicy(
     await frameTakesInput(page, frame.locator(action === "popup" ? "#open" : "a").first());
     markPhase("policy_click");
     if (action === "popup") {
-      await frame.locator("#open").click();
+      // A blocked popup emits no popup event. Wait for the frame to report that it tried.
+      await Promise.all([
+        page.waitForEvent("console", { predicate: message => message.text() === "POPUP_POLICY:checked", timeout: 5000 }),
+        frame.locator("#open").click({ timeout: 5000 }),
+      ]);
       expect(await frame.locator("output").textContent()).toBe("blocked");
     } else for (const [name, file] of [["Normal link", "next.html"], ["Blank link", "other.html"]] as const) {
       const navigation = page.waitForEvent("console", { predicate: message => message.text() === `NAVIGATE:${new URL(file, base).href}`, timeout: 3000 });
