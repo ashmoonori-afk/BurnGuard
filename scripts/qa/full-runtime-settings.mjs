@@ -15,7 +15,8 @@ const label = (key, values = {}) => copy[`settings.${key}`].en.replace(/\{(\w+)\
 const endpoint = (name) => `/api/settings/${name}`;
 const stamp = 1_800_000_000_000;
 const install = (state = "idle") => ({ state, started_at: state === "idle" ? null : stamp, finished_at: ["error", "success"].includes(state) ? stamp + 1 : null, exit_code: state === "success" ? 0 : state === "error" ? 1 : null, error: state === "error" ? "QA_PRIVATE_INSTALL_ERROR" : null, tail: state === "idle" ? [] : ["QA_PRIVATE_INSTALL_LOG"] });
-const python = ({ found = true, version = null, supported = false, state = "idle" } = {}) => ({ health: { python: { found, executable: found ? ["python3"] : null, version: found ? "Python 3.13.5" : null }, pypdf: { found: version !== null, version, supported, required_version: "6.18.0" }, checked_at: stamp }, install: install(state) });
+const requiredPypdf = "6.21.4";
+const python = ({ found = true, version = null, supported = false, state = "idle" } = {}) => ({ health: { python: { found, executable: found ? ["python3"] : null, version: found ? "Python 3.13.5" : null }, pypdf: { found: version !== null, version, supported, required_version: requiredPypdf }, checked_at: stamp }, install: install(state) });
 const update = (overrides = {}) => ({ supported: true, unsupported_reason: null, state: "idle", current_version: "0.5.8", available_version: null, progress: null, checked_at: null, error: null, ...overrides });
 const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
 
@@ -211,10 +212,10 @@ export async function run({ page, context, base, check, evidence }) {
       await state("python", "pythonMissing");
       assert.equal(await action("python").isDisabled(), true);
       assert.equal(await action("python").getAttribute("title"), label("pythonRequired"));
-      await refreshTo("python", fixture, python({ version: "6.13.3" }), "pypdfUnsupported", { version: "6.13.3", required: "6.18.0" });
+      await refreshTo("python", fixture, python({ version: "6.13.3" }), "pypdfUnsupported", { version: "6.13.3", required: requiredPypdf });
       assert.equal((await action("python").textContent()).trim(), label("pypdfUpdate"));
       assert.equal(await action("python").isEnabled(), true);
-      fixture.data = python({ version: "6.18.0", supported: true });
+      fixture.data = python({ version: requiredPypdf, supported: true });
       const release = hold(fixture);
       const response = responseFor("python");
       const refreshing = await arm(refresh("python"), { disabled: true });
@@ -223,10 +224,10 @@ export async function run({ page, context, base, check, evidence }) {
       assert.equal(await refresh("python").isDisabled(), true);
       release();
       assert.equal((await response).status(), 200);
-      await state("python", "pypdfReady", { version: " 6.18.0", python: "Python 3.13.5" });
+      await state("python", "pypdfReady", { version: ` ${requiredPypdf}`, python: "Python 3.13.5" });
       assert.equal((await action("python").textContent()).trim(), label("pypdfReinstall"));
       await close();
-      return { missingPythonDisabled: true, outdated: "6.13.3", required: "6.18.0", supported: "6.18.0", refreshPendingDisabled: true };
+      return { missingPythonDisabled: true, outdated: "6.13.3", required: requiredPypdf, supported: requiredPypdf, refreshPendingDisabled: true };
     });
 
     for (const name of ["python", "playwright"]) {
@@ -263,9 +264,9 @@ export async function run({ page, context, base, check, evidence }) {
           await installing();
           assert.equal(await action(name).isDisabled(), true);
           assert.equal((await action(name).textContent()).trim(), label("installing"));
-          statusFixture.data = name === "python" ? python({ state: terminal, ...(terminal === "success" ? { version: "6.18.0", supported: true } : {}) }) : install(terminal);
+          statusFixture.data = name === "python" ? python({ state: terminal, ...(terminal === "success" ? { version: requiredPypdf, supported: true } : {}) }) : install(terminal);
           const terminalKey = terminal === "error" ? name === "python" ? "pypdfLastFailed" : "lastInstallFailed" : name === "python" ? "pypdfReady" : "chromiumInstalled";
-          const values = name === "python" && terminal === "success" ? { version: " 6.18.0", python: "Python 3.13.5" } : {};
+            const values = name === "python" && terminal === "success" ? { version: ` ${requiredPypdf}`, python: "Python 3.13.5" } : {};
           const done = await arm(card(name).getByRole("status"), { text: label(terminalKey, values) });
           releasePoll();
           assert.equal((await nextPoll).status(), 200);
@@ -292,15 +293,15 @@ export async function run({ page, context, base, check, evidence }) {
     await scenario("python-update-outdated-control", async () => {
       clearFixtures();
       fixtures.set(endpoint("python"), { data: python({ version: "6.13.3" }) });
-      fixtures.set(endpoint("python/install"), { data: python({ version: "6.18.0", supported: true, state: "success" }), status: 202 });
+      fixtures.set(endpoint("python/install"), { data: python({ version: requiredPypdf, supported: true, state: "success" }), status: 202 });
       await open();
-      await state("python", "pypdfUnsupported", { version: "6.13.3", required: "6.18.0" });
+      await state("python", "pypdfUnsupported", { version: "6.13.3", required: requiredPypdf });
       const pending = responseFor("python/install", "POST");
       await card("python").getByRole("button", { name: label("pypdfUpdate"), exact: true }).click();
       assert.equal((await pending).status(), 202);
-      await state("python", "pypdfReady", { version: " 6.18.0", python: "Python 3.13.5" });
+      await state("python", "pypdfReady", { version: ` ${requiredPypdf}`, python: "Python 3.13.5" });
       await close();
-      return { updateControlPostedInstall: true, supportedVersion: "6.18.0", nativePip: false };
+      return { updateControlPostedInstall: true, supportedVersion: requiredPypdf, nativePip: false };
     });
 
     await scenario("updates-check-current-network-error-and-retry", async () => {

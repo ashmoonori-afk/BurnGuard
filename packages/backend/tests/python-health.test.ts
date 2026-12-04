@@ -42,9 +42,10 @@ describe("parsePypdfVersion", () => {
 
 describe("pypdf version gate", () => {
   test("Given installed pypdf versions When compared with the pinned minimum Then only the reviewed line or newer is supported", () => {
-    expect(PYPDF_REQUIRED_VERSION).toBe("6.18.0");
-    expect(isSupportedPypdfVersion("6.18.0")).toBe(true);
-    expect(isSupportedPypdfVersion("6.18.1")).toBe(true);
+    expect(PYPDF_REQUIRED_VERSION).toBe("6.21.4");
+    expect(isSupportedPypdfVersion("6.21.4")).toBe(true);
+    expect(isSupportedPypdfVersion("6.21.3")).toBe(false);
+    expect(isSupportedPypdfVersion("6.18.0")).toBe(false);
     expect(isSupportedPypdfVersion("7.0.0")).toBe(true);
     expect(isSupportedPypdfVersion("6.13.3")).toBe(false);
     expect(isSupportedPypdfVersion("4.3.1+local")).toBe(false);
@@ -53,7 +54,7 @@ describe("pypdf version gate", () => {
 
   test("Given an unsupported installed pypdf When health is summarized Then it is found but not supported", () => {
     expect(pypdfHealth("6.13.3")).toEqual({ found: true, version: "6.13.3", supported: false, required_version: PYPDF_REQUIRED_VERSION });
-    expect(pypdfHealth("6.18.0")).toEqual({ found: true, version: "6.18.0", supported: true, required_version: PYPDF_REQUIRED_VERSION });
+    expect(pypdfHealth("6.21.4")).toEqual({ found: true, version: "6.21.4", supported: true, required_version: PYPDF_REQUIRED_VERSION });
     expect(pypdfHealth(null)).toEqual({ found: false, version: null, supported: false, required_version: PYPDF_REQUIRED_VERSION });
   });
 

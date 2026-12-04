@@ -418,7 +418,7 @@ describe("CSS extraction helpers", () => {
 
   test("Given the upload extractor's pypdf sentinels When the failure is classified Then a missing component is not reported as a damaged file", () => {
     expect(uploadFailureCode("PDF upload requires the Python package 'pypdf'. Install it with 'py -3 -m pip install pypdf'.")).toBe("pdf_support_missing");
-    expect(uploadFailureCode("PDF upload requires pypdf 6.18.0 or newer; found 5.1.0. Update it from the app settings.")).toBe("pdf_support_missing");
+    expect(uploadFailureCode("PDF upload requires pypdf 6.21.4 or newer; found 5.1.0. Update it from the app settings.")).toBe("pdf_support_missing");
     expect(uploadFailureCode("pypdf.errors.PdfReadError: EOF marker not found")).toBe("upload_extract_failed");
   });
 
