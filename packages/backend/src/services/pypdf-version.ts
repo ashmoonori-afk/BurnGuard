@@ -4,7 +4,7 @@
  * all derive their pin from this value; older releases carry malformed-PDF
  * resource-exhaustion advisories and are refused before any page is parsed.
  */
-export const PYPDF_REQUIRED_VERSION = "6.18.0";
+export const PYPDF_REQUIRED_VERSION = "6.21.4";
 
 function numericParts(version: string): readonly number[] | null {
   const match = /^(\d+(?:\.\d+)*)/.exec(version.trim());
