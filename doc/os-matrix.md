@@ -71,6 +71,19 @@ jobs run each pinning suite.
 
 ## Hardening log
 
+### 2026-12-21: native process host check lost the child it had to watch
+
+- Symptom: OS tests on Dependabot PR #472 (run 50742280937, Windows x64, push event) failed "Verify the native Windows
+  process host" with `could not retain process handle` in `RootExitReapsChild`. The PR changed only JavaScript
+  dependency versions; nothing it touched is built or run by that step.
+- Root cause: in `tree-exit` mode the fixture root printed its child's pid and returned 23 at once. The host then
+  closed the job, and job cleanup could kill the child and release its last handle before the check called
+  `OpenProcess` on that pid, which then fails. The check depended on winning that race.
+- Fix: `packages/windows-process-host/qa/Program.cs`. The `tree-exit` root now waits, up to 10 s, on a named event
+  that the check sets right after it holds the child's handle, and exits 92 if it is never set. The check still
+  requires exit code 23, the exited receipt and the child's signalled handle, so the cleanup it proves is unchanged.
+- Pinned by the native process host step on the Windows job; the race no longer has an order in which it can lose.
+
 ### 2026-10-17: macOS crash recovery refused a signal to an already exited process group
 
 - Symptom: OS tests on the v0.5.31 release merge (run 39024693525, macOS arm64) failed

@@ -16,6 +16,7 @@ internal static class ProcessHostChecks
     private const uint WaitObject0 = 0;
     private const uint WaitTimeout = 0x00000102;
     private static readonly string Self = Process.GetCurrentProcess().MainModule.FileName;
+    private const string RetainedSuffix = ".Retained";
 
     private static int Main(string[] args)
     {
@@ -60,7 +61,8 @@ internal static class ProcessHostChecks
                 Console.WriteLine("child:" + line);
                 Console.Out.Flush();
             }
-            if (args[0] == "tree-exit") return 23;
+            // Exit only after the QA process holds the child's handle; otherwise job cleanup can reap the child before it is opened.
+            if (args[0] == "tree-exit") using (var retained = EventWaitHandle.OpenExisting(args[1] + RetainedSuffix)) return retained.WaitOne(10_000) ? 23 : 92;
             using (var release = EventWaitHandle.OpenExisting(args[1])) release.WaitOne();
             return 0;
         }
@@ -129,6 +131,7 @@ internal static class ProcessHostChecks
                 var childPid = ChildPid(ReadLine(host, 5_000));
                 using (var childHandle = OpenRetainedProcess((uint)childPid))
                 {
+                    fixture.ConfirmChildRetained();
                     if (!host.WaitForExit(5_000)) throw new Exception("root-exit host deadline");
                     Equal(host.ExitCode, 23, "host must preserve target exit code");
                     var receipt = Receipt(ExitedReceipt(launch));
@@ -435,10 +438,11 @@ internal static class ProcessHostChecks
         internal readonly string Root = Path.Combine(Path.GetTempPath(), "burnguard-process-host-" + Guid.NewGuid().ToString("N"));
         internal readonly string ChildEventName = "Local\\BurnGuard.Qa.Child." + Guid.NewGuid().ToString("N");
         internal readonly string SentinelEventName = "Local\\BurnGuard.Qa.Sentinel." + Guid.NewGuid().ToString("N");
-        private readonly EventWaitHandle child, sentinel;
-        internal Fixture() { Directory.CreateDirectory(Root); child = new EventWaitHandle(false, EventResetMode.ManualReset, ChildEventName); sentinel = new EventWaitHandle(false, EventResetMode.ManualReset, SentinelEventName); }
+        private readonly EventWaitHandle child, sentinel, retained;
+        internal Fixture() { Directory.CreateDirectory(Root); child = new EventWaitHandle(false, EventResetMode.ManualReset, ChildEventName); sentinel = new EventWaitHandle(false, EventResetMode.ManualReset, SentinelEventName); retained = new EventWaitHandle(false, EventResetMode.ManualReset, ChildEventName + RetainedSuffix); }
         internal void ReleaseSentinel() { sentinel.Set(); }
-        public void Dispose() { child.Set(); sentinel.Set(); child.Dispose(); sentinel.Dispose(); Directory.Delete(Root, true); }
+        internal void ConfirmChildRetained() { retained.Set(); }
+        public void Dispose() { child.Set(); sentinel.Set(); retained.Set(); child.Dispose(); sentinel.Dispose(); retained.Dispose(); Directory.Delete(Root, true); }
     }
 
     private sealed class FileSignal : IDisposable
