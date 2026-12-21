@@ -335,7 +335,17 @@ jobs:
       # (fixed only in 7.1.6) has the same reach: tailwindcss 3.4.19, the last
       # 3.x, requires ^6.1.2, and the parser only reads our own stylesheets at
       # frontend build time. Remove it with the Tailwind 4 migration or when a
-      # fixed 6.x ships; revisit by 2026-11-06.
+      # fixed 6.x ships; revisit by 2026-11-06. The three css-what ids are fixed
+      # only in css-what 8.1.0, which needs node-html-parser 9; that major stops
+      # decoding entities in <style>/<script> text (extraction-safety.ts relies
+      # on it) and shortens implicitly closed ranges (file-patch.ts relies on
+      # them), so it waits for its own port. css-what parses selectors only
+      # through node-html-parser querySelector: code constants, escaped
+      # attribute selectors, and project CSS selectors in
+      # export-handoff-styles.ts (at most 512 chars, parse errors caught, so a
+      # deep-nesting overflow drops one rule's token mapping). No selector is
+      # re-serialized. Remove these ids with the node-html-parser 9 port;
+      # expires 2027-02-01.
       - name: Dependency audit
         run: >-
           bun audit
@@ -345,6 +355,9 @@ jobs:
           --ignore=GHSA-337j-9hxr-rhxg
           --ignore=GHSA-vfj7-8cjw-p6xm
           --ignore=GHSA-rj75-hqrm-r3gf
+          --ignore=GHSA-4x64-245j-54h4
+          --ignore=GHSA-2xp8-p559-r942
+          --ignore=GHSA-9j36-46c5-8qff
       - name: Scan for secrets
         uses: gitleaks/gitleaks-action@v2
         env:
