@@ -16,7 +16,7 @@
     "fontkit": "2.0.4",
     "hono": "^4.13.23",
     "jszip": "^3.10.2",
-    "node-html-parser": "^9.0.22",
+    "node-html-parser": "^7.1.0",
     "pdf-lib": "1.17.1",
     "pdfjs-dist": "5.5.207",
     "playwright-core": "1.59.1",
