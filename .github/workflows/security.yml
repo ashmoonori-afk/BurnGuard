@@ -337,12 +337,15 @@ jobs:
       # frontend build time. Remove it with the Tailwind 4 migration or when a
       # fixed 6.x ships; revisit by 2026-11-06. The three css-what ids are fixed
       # only in css-what 8.1.0, which needs node-html-parser 9; that major stops
-      # decoding entities in <style>/<script> text, which extraction-safety.ts
-      # and file-patch.ts depend on, so it waits for its own port. css-what is
-      # reached only through node-html-parser querySelector calls whose
-      # selectors are code constants or a flat escaped attribute selector, never
-      # user-supplied, and the selectors are never re-serialized. Remove these
-      # ids with the node-html-parser 9 port; expires 2027-02-01.
+      # decoding entities in <style>/<script> text (extraction-safety.ts relies
+      # on it) and shortens implicitly closed ranges (file-patch.ts relies on
+      # them), so it waits for its own port. css-what parses selectors only
+      # through node-html-parser querySelector: code constants, escaped
+      # attribute selectors, and project CSS selectors in
+      # export-handoff-styles.ts (at most 512 chars, parse errors caught, so a
+      # deep-nesting overflow drops one rule's token mapping). No selector is
+      # re-serialized. Remove these ids with the node-html-parser 9 port;
+      # expires 2027-02-01.
       - name: Dependency audit
         run: >-
           bun audit
