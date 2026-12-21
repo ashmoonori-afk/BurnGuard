@@ -3,6 +3,7 @@ import type { Browser, BrowserContext, Page } from "../../../backend/node_module
 import { applyHtmlNodePatch, htmlWithEditableIds } from "../../../backend/src/services/file-patch";
 import type {} from "../fixtures/canvas-move-browser";
 import { appFontResponse } from "./app-font";
+import { gotoLoopback } from "./loopback-navigation";
 
 export async function compileCanvasMove(): Promise<{ script: string; css: string }> {
   const frontend = path.resolve(import.meta.dir, "../..");
@@ -62,7 +63,7 @@ export async function withCanvasMove(
     page.setDefaultTimeout(5000);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(server.url.href);
+    await gotoLoopback(page, server.url.href);
     await page.evaluate(zoom => globalThis.canvasMoveTest.mount(zoom), options.zoom ?? 1);
     await action(page);
     if (errors.length > 0) throw new Error(`canvas_move_browser_errors: ${errors.join("; ")}`);

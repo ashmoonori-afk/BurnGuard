@@ -71,6 +71,21 @@ jobs run each pinning suite.
 
 ## Hardening log
 
+### 2026-12-21: a browser suite's first navigation refused with ERR_NO_BUFFER_SPACE on Windows
+
+- Symptom: OS tests on main f3547bb9 (run 50742019519, Windows x64, "Browser-backed suites") failed 1 of 195:
+  `canvas-move` "Given text inside a line at 1440px ..." stopped after 75 ms at `page.goto` with
+  `net::ERR_NO_BUFFER_SPACE` for the test's own `127.0.0.1` server. The same case at 390px passed right after, and the
+  error appears in none of the 25 OS-test failures before it.
+- Root cause: Windows refused the new loopback connection with WSAENOBUFS, which Chromium reports as
+  `ERR_NO_BUFFER_SPACE`; the request never reached the fixture server. The five browser hosts opened their page with a
+  single `page.goto`, so one refused connect failed the case.
+- Fix: `packages/frontend/tests/helpers/loopback-navigation.ts` (`gotoLoopback`), used by the five hosts in
+  `packages/frontend/tests/helpers/`, tries that one refusal again at once, at most three attempts in all, and throws
+  any other navigation error unchanged. No sleep and no wider retry.
+- Pinned by `loopback-navigation` on Ubuntu, macOS and Windows (refusals below the limit open the page, a refusal on
+  every attempt is thrown after three, any other error is thrown after one).
+
 ### 2026-12-21: native process host check lost the child it had to watch
 
 - Symptom: OS tests on Dependabot PR #472 (run 50742280937, Windows x64, push event) failed "Verify the native Windows
