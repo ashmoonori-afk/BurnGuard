@@ -71,6 +71,35 @@ jobs run each pinning suite.
 
 ## Hardening log
 
+### 2026-12-21: a browser suite's first navigation refused with ERR_NO_BUFFER_SPACE on Windows
+
+- Symptom: OS tests on main f3547bb9 (run 50742019519, Windows x64, "Browser-backed suites") failed 1 of 195:
+  `canvas-move` "Given text inside a line at 1440px ..." stopped after 75 ms at `page.goto` with
+  `net::ERR_NO_BUFFER_SPACE` for the test's own `127.0.0.1` server. The same case at 390px passed right after, and the
+  error appears in none of the 25 OS-test failures before it.
+- Root cause: Windows refused the new loopback connection with WSAENOBUFS, which Chromium reports as
+  `ERR_NO_BUFFER_SPACE`; the request never reached the fixture server. The five browser hosts opened their page with a
+  single `page.goto`, so one refused connect failed the case.
+- Fix: `packages/frontend/tests/helpers/loopback-navigation.ts` (`gotoLoopback`), used by the five hosts in
+  `packages/frontend/tests/helpers/`, tries that one refusal again at once, at most three attempts in all, and throws
+  any other navigation error unchanged. No sleep and no wider retry. Suites that call `page.goto` on a
+  loopback server directly (for example `deck-sandbox`, `launch-authority`, `canvas-css-imports`) still use one attempt.
+- Pinned by `loopback-navigation` on Ubuntu, macOS and Windows (refusals below the limit open the page, a refusal on
+  every attempt is thrown after three, any other error is thrown after one).
+
+### 2026-12-21: native process host check lost the child it had to watch
+
+- Symptom: OS tests on Dependabot PR #472 (run 50742280937, Windows x64, push event) failed "Verify the native Windows
+  process host" with `could not retain process handle` in `RootExitReapsChild`. The PR changed only JavaScript
+  dependency versions; nothing it touched is built or run by that step.
+- Root cause: in `tree-exit` mode the fixture root printed its child's pid and returned 23 at once. The host then
+  closed the job, and job cleanup could kill the child and release its last handle before the check called
+  `OpenProcess` on that pid, which then fails. The check depended on winning that race.
+- Fix: `packages/windows-process-host/qa/Program.cs`. The `tree-exit` root now waits, up to 10 s, on a named event
+  that the check sets right after it holds the child's handle, and exits 92 if it is never set. The check still
+  requires exit code 23, the exited receipt and the child's signalled handle, so the cleanup it proves is unchanged.
+- Pinned by the native process host step on the Windows job; the race no longer has an order in which it can lose.
+
 ### 2026-10-17: macOS crash recovery refused a signal to an already exited process group
 
 - Symptom: OS tests on the v0.5.31 release merge (run 39024693525, macOS arm64) failed

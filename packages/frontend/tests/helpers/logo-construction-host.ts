@@ -2,6 +2,7 @@ import path from "node:path";
 import type { Browser, BrowserContext, Page } from "../../../backend/node_modules/playwright-core";
 import type {} from "../fixtures/logo-construction-browser";
 import { appFontResponse } from "./app-font";
+import { gotoLoopback } from "./loopback-navigation";
 
 const PROJECT = "logo-construction";
 
@@ -92,7 +93,7 @@ export async function withLogoConstruction(
     page.setDefaultTimeout(5000);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(server.url.href);
+    await gotoLoopback(page, server.url.href);
     await page.evaluate(() => globalThis.logoConstructionTest.mount("en"));
     await page.evaluate(() => document.fonts.ready);
     await action(page);
