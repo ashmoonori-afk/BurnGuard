@@ -82,7 +82,8 @@ jobs run each pinning suite.
   single `page.goto`, so one refused connect failed the case.
 - Fix: `packages/frontend/tests/helpers/loopback-navigation.ts` (`gotoLoopback`), used by the five hosts in
   `packages/frontend/tests/helpers/`, tries that one refusal again at once, at most three attempts in all, and throws
-  any other navigation error unchanged. No sleep and no wider retry.
+  any other navigation error unchanged. No sleep and no wider retry. Suites that call `page.goto` on a
+  loopback server directly (for example `deck-sandbox`, `launch-authority`, `canvas-css-imports`) still use one attempt.
 - Pinned by `loopback-navigation` on Ubuntu, macOS and Windows (refusals below the limit open the page, a refusal on
   every attempt is thrown after three, any other error is thrown after one).
 

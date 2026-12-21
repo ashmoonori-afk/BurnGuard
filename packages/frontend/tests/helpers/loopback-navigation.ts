@@ -1,6 +1,6 @@
 import type { Page } from "../../../backend/node_modules/playwright-core";
 
-export const LOOPBACK_NAVIGATION_ATTEMPTS = 3;
+const LOOPBACK_NAVIGATION_ATTEMPTS = 3;
 
 /**
  * Opens the test's own loopback server. A Windows runner can refuse a fresh connection with WSAENOBUFS, which Chromium
