@@ -3,6 +3,7 @@ import type { Browser, BrowserContext, Page } from "../../../backend/node_module
 import type { ExportAttempt, ExportJob } from "@bg/shared";
 import type {} from "../fixtures/export-construction-browser";
 import { appFontResponse } from "./app-font";
+import { gotoLoopback } from "./loopback-navigation";
 
 const PROJECT = "export-construction";
 
@@ -91,7 +92,7 @@ export async function withExportConstruction(
     page.setDefaultTimeout(5000);
     const errors: string[] = [];
     page.on("pageerror", error => errors.push(error.message));
-    await page.goto(server.url.href);
+    await gotoLoopback(page, server.url.href);
     await page.evaluate(locale => globalThis.exportConstructionTest.mount(locale), options.locale ?? "en");
     await page.evaluate(() => document.fonts.ready);
     await action(page);
