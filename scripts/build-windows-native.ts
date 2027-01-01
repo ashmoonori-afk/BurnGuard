@@ -42,7 +42,10 @@ await cp(path.join(root, "dist/windows"), path.join(output, "service"), { recurs
 for await (const relative of new Bun.Glob("**/*.map").scan(path.join(output, "service/resources/packages/frontend/dist"))) {
   await rm(path.join(output, "service/resources/packages/frontend/dist", relative));
 }
-const sdk = path.join(process.env.NUGET_PACKAGES ?? path.join(process.env.USERPROFILE!, ".nuget/packages"), "microsoft.web.webview2/1.0.4191.47");
+const desktopProject = await readFile(path.join(root, "packages/desktop-windows/BurnGuard.Desktop.csproj"), "utf8");
+const webView2Version = /Include="Microsoft\.Web\.WebView2"\s+Version="([^"]+)"/.exec(desktopProject)?.[1];
+if (!webView2Version) throw new Error("BurnGuard.Desktop.csproj has no Microsoft.Web.WebView2 package version.");
+const sdk = path.join(process.env.NUGET_PACKAGES ?? path.join(process.env.USERPROFILE!, ".nuget/packages"), `microsoft.web.webview2/${webView2Version}`);
 await mkdir(path.join(output, "licenses"));
 for (const name of ["LICENSE.txt", "NOTICE.txt"]) await copyFile(path.join(sdk, name), path.join(output, "licenses", `WebView2-${name}`));
 await copyFile(path.join(root, "LICENSE"), path.join(output, "LICENSE"));
