@@ -14,7 +14,7 @@
     "@napi-rs/canvas": "0.1.100",
     "drizzle-orm": "^0.45.4",
     "fontkit": "2.0.4",
-    "hono": "^4.13.27",
+    "hono": "^4.13.28",
     "jszip": "^3.10.2",
     "node-html-parser": "^7.1.0",
     "pdf-lib": "1.17.1",
@@ -25,7 +25,7 @@
     "ulid": "^3.0.2"
   },
   "devDependencies": {
-    "@types/bun": "1.4.5",
+    "@types/bun": "1.5.0",
     "@types/fontkit": "2.0.9"
   }
 }
