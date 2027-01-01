@@ -135,7 +135,7 @@ export type MigrationOrderReport = { readonly head: readonly MigrationFile[]; re
 export async function checkRepository(root: string, ref: string | null): Promise<MigrationOrderReport> {
   const git: GitRunner = (args) => {
     const result = Bun.spawnSync({ cmd: ["git", ...args], cwd: root, stdout: "pipe", stderr: "ignore" });
-    return { exitCode: result.exitCode, stdout: new TextDecoder().decode(result.stdout) };
+    return { exitCode: result.exitCode ?? -1, stdout: new TextDecoder().decode(result.stdout) };
   };
   const base = ref === null ? null : await baseMigrations(ref, git);
   const head = await headMigrations(root, git);

@@ -195,7 +195,7 @@ export function baselineAtMergeBase(ref: string, git: GitRunner): readonly strin
 function gitIn(root: string): GitRunner {
   return (args) => {
     const result = Bun.spawnSync({ cmd: ["git", ...args], cwd: root, stdout: "pipe", stderr: "ignore" });
-    return { exitCode: result.exitCode, stdout: new TextDecoder().decode(result.stdout) };
+    return { exitCode: result.exitCode ?? -1, stdout: new TextDecoder().decode(result.stdout) };
   };
 }
 
