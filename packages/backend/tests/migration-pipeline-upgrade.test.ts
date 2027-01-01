@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, setDefaultTimeout, spyOn, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,6 +12,15 @@ import { designSystemsTable, eventsTable, exportsTable, projectsTable, sessionsT
 import { artifactOperationsTable, designSystemReceiptsTable, designSystemTagsTable, exportAttemptsTable, learningCheckpointsTable, learningItemsTable, learningProgressTable } from "../src/db/pipeline-schema";
 import { attachmentsTable, commentsTable, filesTable, tweaksTable } from "../src/db/schema";
 import { visualAlternativeGenerationsTable, visualAlternativesTable } from "../src/db/visual-alternative-schema";
+
+/**
+ * Many cases here migrate on-disk profiles under the temp directory, and two spawn a child that migrates and seeds
+ * core data: 2.5-3.1 s on healthy Windows runners. On main 6ef8167f the 20 s spawn timeout killed that child with
+ * SIGTERM (exit 143). Windows runners have had stalls where small file calls take seconds (doc/os-matrix.md,
+ * 2026-10-15), so these limits stop a hang, not a slow start.
+ */
+setDefaultTimeout(180_000);
+const CORE_SEED_CHILD_TIMEOUT_MS = 120_000;
 
 const sourceDir = path.join(import.meta.dir, "../src/db/migrations");
 const databases: Database[] = [];
@@ -40,7 +49,7 @@ async function coreSeedProfile(scenario: "newer-version" | "fixture-thumbnails")
   const sharedSystems = getSqlite().query("SELECT * FROM design_systems ORDER BY id").all();
   const child = Bun.spawn([process.execPath, path.join(import.meta.dir, "fixtures/core-seed-profile.ts"), scenario], {
     env: { ...process.env, BG_APP_ROOT: root },
-    stdin: "ignore", stdout: "ignore", stderr: "pipe", timeout: 20_000,
+    stdin: "ignore", stdout: "ignore", stderr: "pipe", timeout: CORE_SEED_CHILD_TIMEOUT_MS,
   });
   const exited = child.exited;
   try {
